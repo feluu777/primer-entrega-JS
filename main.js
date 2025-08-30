@@ -6,70 +6,133 @@ const tiposDeEntrada = [
   { tipo: "Premium", precio: 10000 },
 ];
 
-const calcularTotal = (precioUnitario, cantidad) => {
-  let total = precioUnitario * cantidad;
-  if (cantidad > 5) {
-    total -= total * 0.15;
+let carrito = [];
+
+function cargarCarrito() {
+  const carritoGuardado = localStorage.getItem("carrito");
+  if (carritoGuardado) {
+    carrito = JSON.parse(carritoGuardado);
   }
-  return total;
-};
+}
+cargarCarrito();
 
-const iniciarSimulador = () => {
-  let mensaje = "¿Qué tipo de entrada querés comprar?\n";
+function guardarCarrito() {
+  localStorage.setItem("carrito", JSON.stringify(carrito));
+}
 
-  for (let i = 0; i < tiposDeEntrada.length; i++) {
-    mensaje += (i + 1) + ". " + tiposDeEntrada[i].tipo + " - $" + tiposDeEntrada[i].precio + "\n";
+const select = document.getElementById("tipoEntrada");
+
+tiposDeEntrada.forEach((entrada, index)=>{
+  const option = document.createElement("option")
+  option.value = index;
+  option.textContent = `${entrada.tipo} -- $${entrada.precio}`
+  select.appendChild(option)
+})
+
+function agregarAlCarrito(){
+  const indice = document.getElementById("tipoEntrada").value;
+  const cantidad = parseInt(document.getElementById("cantidad").value)
+  const entradaElegida = tiposDeEntrada[indice]
+
+  const entradaEnCarrito = carrito.find(entrada => entrada.tipo === entradaElegida.tipo)
+
+  if(entradaEnCarrito){
+    entradaEnCarrito.cantidad += cantidad
+  }else{
+    carrito.push({...entradaElegida, cantidad})
   }
+  guardarCarrito(); 
+  renderizarCarrito()
+}
 
-  let eleccion = parseInt(prompt(mensaje));
+const contenedorCarrito = document.getElementById("contenedor-carrito");
 
-  if (eleccion >= 1 && eleccion <= tiposDeEntrada.length) {
-    const entradaElegida = tiposDeEntrada[eleccion - 1];
+function renderizarCarrito() {
+    contenedorCarrito.innerHTML = "";
+    carrito.forEach(entrada => {
+        const div = document.createElement("div");
+        div.classList.add("entrada-carrito");
 
-    let cantidad = parseInt(prompt("Cuántas entradas de " + entradaElegida.tipo + " querés comprar?"));
+        const tipo = document.createElement("span");
+        tipo.classList.add("tipo-entrada");
+        tipo.textContent = entrada.tipo;
 
-    if (cantidad < 1 || isNaN(cantidad)) {
-      alert("Por favor, ingresá un valor válido.");
-      return iniciarSimulador();
-    } else {
-      let total = calcularTotal(entradaElegida.precio, cantidad);
+        const cantidad = document.createElement("span");
+        cantidad.classList.add("cantidad-entrada");
+        cantidad.textContent = `x${entrada.cantidad}`;
 
-      if (cantidad > 5) {
-        alert("¡Tenés un 15% de descuento!\nPrecio con descuento: $" + total);
-      } else {
-        alert("Precio total: $" + total);
-      }
+        const subtotal = document.createElement("span");
+        subtotal.classList.add("subtotal-entrada");
+        subtotal.textContent = `$${entrada.precio * entrada.cantidad}`;
 
-      confirmarCompra(entradaElegida.tipo, total, cantidad);
+        const btnAgregar = document.createElement("button");
+        btnAgregar.classList.add("btn-carrito");
+        btnAgregar.textContent = "+";
+        btnAgregar.addEventListener("click", () => cambiarCantidad(entrada.tipo, 1));
+
+        const btnQuitar = document.createElement("button");
+        btnQuitar.classList.add("btn-carrito");
+        btnQuitar.textContent = "-";
+        btnQuitar.addEventListener("click", () => cambiarCantidad(entrada.tipo, -1));
+
+        const btnEliminar = document.createElement("button");
+        btnEliminar.classList.add("btn-carrito");
+        btnEliminar.textContent = "X";
+        btnEliminar.addEventListener("click", () => eliminarEntrada(entrada.tipo))
+
+        div.appendChild(tipo);
+        div.appendChild(cantidad);
+        div.appendChild(subtotal);
+        div.appendChild(btnAgregar);
+        div.appendChild(btnQuitar);
+        div.appendChild(btnEliminar);
+
+        contenedorCarrito.appendChild(div);
+    });
+        if (carrito.length > 0) {
+        const total = carrito.reduce(
+            (acc, entrada) => acc + entrada.precio * entrada.cantidad,
+            0
+        );
+        const totalElemento = document.createElement("p");
+        totalElemento.classList.add("total-carrito");
+        totalElemento.textContent = `Total: $${total}`;
+        contenedorCarrito.appendChild(totalElemento);
     }
-  } else {
-    alert("Opción inválida. Por favor, recargá e intentá de nuevo.");
+}
+
+
+function eliminarEntrada(tipo){
+  carrito = carrito.filter(entrada => entrada.tipo != tipo)
+  guardarCarrito(); 
+  renderizarCarrito()
+}
+
+function cambiarCantidad(tipo, cambio){
+  const entrada = carrito.find(entrada => entrada.tipo === tipo)
+  if (!entrada) return;
+
+  entrada.cantidad += cambio;
+
+  if(entrada.cantidad < 1){
+    entrada.cantidad = 1
   }
-};
+  guardarCarrito(); 
+  renderizarCarrito()
+}
 
-const confirmarCompra = (eleccion, precio, cantidad) => {
-  let respuesta = prompt("¿Querés finalizar la compra? Escribí 'Sí' o 'No'");
+const btnCarrito = document.getElementById("carritoBtn")
+btnCarrito.addEventListener("click", agregarAlCarrito)
 
-  if (respuesta.toLowerCase() === "si" || respuesta.toLowerCase() === "sí") {
-    alert(
-      "¡Compra confirmada!\nEntrada: " + eleccion +
-      "\nCantidad de entradas: " + cantidad +
-      "\nPrecio: $" + precio
-    );
-  } else if (respuesta.toLowerCase() === "no" || respuesta.toLowerCase() === "n") {
-    let seguir = prompt("¿Querés seguir comprando o salir del simulador? (Escribí 'Seguir' o 'Salir')");
+renderizarCarrito();
 
-    if (seguir.toLowerCase() === "seguir") {
-      alert("Entendido, aquí están las entradas.");
-      iniciarSimulador();
-    } else if (seguir.toLowerCase() === "salir") {
-      alert("Gracias por visitar nuestro sitio. ¡Hasta la próxima!");
-    } else {
-      alert("Opción no válida. Recargá la página para volver a empezar.");
-    }
-  } else {
-    alert("Respuesta no válida. Por favor, escribí 'Sí' o 'No'.");
+document.getElementById("confirmarBtn").addEventListener("click", () => {
+  if (carrito.length === 0) {
+    document.getElementById("mensaje").textContent = "El carrito esta vacío.";
+    return;
   }
-};
-
-iniciarSimulador();
+  localStorage.removeItem("carrito");
+  carrito = [];
+  renderizarCarrito();
+  document.getElementById("mensaje").textContent = "✅ Compra confirmada. ¡Gracias!";
+});

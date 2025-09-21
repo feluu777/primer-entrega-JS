@@ -1,51 +1,67 @@
-const tiposDeEntrada = [
-  { tipo: "General", precio: 3000 },
-  { tipo: "Campo VIP", precio: 7000 },
-  { tipo: "Platea Preferencial", precio: 6000 },
-  { tipo: "Platea Alta", precio: 4000 },
-  { tipo: "Premium", precio: 10000 },
-];
-
+let tiposDeEntradas = [];
 let carrito = [];
 
+const selectEntrada = document.getElementById("tipoEntrada");
+const inputCantidad = document.getElementById("cantidad");
+const btnCarrito = document.getElementById("carritoBtn");
+const contenedorCarrito = document.getElementById("contenedor-carrito");
+const btnConfirmar = document.getElementById("confirmarBtn");
+
+
+const cargarEntradas = async () => {
+    try {
+        const response = await fetch("entradas.json");
+        tiposDeEntradas = await response.json();
+        mostrarEntradas(tiposDeEntradas);
+    } catch (error) {
+        console.error("Error al cargar entradas:", error);
+        Swal.fire("Error", "No se pudieron cargar las entradas.", "error");
+    }
+};
+cargarEntradas();
+
 function cargarCarrito() {
-  const carritoGuardado = localStorage.getItem("carrito");
-  if (carritoGuardado) {
-    carrito = JSON.parse(carritoGuardado);
-  }
+    const carritoGuardado = localStorage.getItem("carrito");
+    if (carritoGuardado) carrito = JSON.parse(carritoGuardado);
 }
 cargarCarrito();
 
 function guardarCarrito() {
-  localStorage.setItem("carrito", JSON.stringify(carrito));
+    localStorage.setItem("carrito", JSON.stringify(carrito));
 }
 
-const select = document.getElementById("tipoEntrada");
-
-tiposDeEntrada.forEach((entrada, index)=>{
-  const option = document.createElement("option")
-  option.value = index;
-  option.textContent = `${entrada.tipo} -- $${entrada.precio}`
-  select.appendChild(option)
-})
-
-function agregarAlCarrito(){
-  const indice = document.getElementById("tipoEntrada").value;
-  const cantidad = parseInt(document.getElementById("cantidad").value)
-  const entradaElegida = tiposDeEntrada[indice]
-
-  const entradaEnCarrito = carrito.find(entrada => entrada.tipo === entradaElegida.tipo)
-
-  if(entradaEnCarrito){
-    entradaEnCarrito.cantidad += cantidad
-  }else{
-    carrito.push({...entradaElegida, cantidad})
-  }
-  guardarCarrito(); 
-  renderizarCarrito()
+function mostrarEntradas(tipos) {
+    tipos.forEach((entrada, index) => {
+        const option = document.createElement("option");
+        option.value = index;
+        option.textContent = `${entrada.tipo} -- $${entrada.precio}`;
+        selectEntrada.appendChild(option);
+    });
 }
 
-const contenedorCarrito = document.getElementById("contenedor-carrito");
+function agregarAlCarrito() {
+    const indice = selectEntrada.value;
+    const cantidad = parseInt(inputCantidad.value);
+
+    if (cantidad < 1 || cantidad === 0) {
+        Swal.fire('Cantidad inválida', 'Debes ingresar al menos 1 entrada.', 'error');
+        return;
+    }
+
+    const entradaElegida = tiposDeEntradas[indice];
+
+    const entradaExistente = carrito.find(e => e.tipo === entradaElegida.tipo);
+    if (entradaExistente) {
+        entradaExistente.cantidad += cantidad;
+    } else {
+        carrito.push({ ...entradaElegida, cantidad });
+    }
+
+    guardarCarrito();
+    renderizarCarrito();
+
+    Swal.fire('¡Entrada agregada!', `${cantidad} x ${entradaElegida.tipo} al carrito.`, 'success');
+}
 
 function renderizarCarrito() {
     contenedorCarrito.innerHTML = "";
@@ -54,46 +70,32 @@ function renderizarCarrito() {
         div.classList.add("entrada-carrito");
 
         const tipo = document.createElement("span");
-        tipo.classList.add("tipo-entrada");
         tipo.textContent = entrada.tipo;
 
         const cantidad = document.createElement("span");
-        cantidad.classList.add("cantidad-entrada");
         cantidad.textContent = `x${entrada.cantidad}`;
 
         const subtotal = document.createElement("span");
-        subtotal.classList.add("subtotal-entrada");
         subtotal.textContent = `$${entrada.precio * entrada.cantidad}`;
 
         const btnAgregar = document.createElement("button");
-        btnAgregar.classList.add("btn-carrito");
         btnAgregar.textContent = "+";
         btnAgregar.addEventListener("click", () => cambiarCantidad(entrada.tipo, 1));
 
         const btnQuitar = document.createElement("button");
-        btnQuitar.classList.add("btn-carrito");
         btnQuitar.textContent = "-";
         btnQuitar.addEventListener("click", () => cambiarCantidad(entrada.tipo, -1));
 
         const btnEliminar = document.createElement("button");
-        btnEliminar.classList.add("btn-carrito");
         btnEliminar.textContent = "X";
-        btnEliminar.addEventListener("click", () => eliminarEntrada(entrada.tipo))
+        btnEliminar.addEventListener("click", () => eliminarEntrada(entrada.tipo));
 
-        div.appendChild(tipo);
-        div.appendChild(cantidad);
-        div.appendChild(subtotal);
-        div.appendChild(btnAgregar);
-        div.appendChild(btnQuitar);
-        div.appendChild(btnEliminar);
-
+        div.append(tipo, cantidad, subtotal, btnAgregar, btnQuitar, btnEliminar);
         contenedorCarrito.appendChild(div);
     });
-        if (carrito.length > 0) {
-        const total = carrito.reduce(
-            (acc, entrada) => acc + entrada.precio * entrada.cantidad,
-            0
-        );
+
+    if (carrito.length > 0) {
+        const total = carrito.reduce((acc, e) => acc + e.precio * e.cantidad, 0);
         const totalElemento = document.createElement("p");
         totalElemento.classList.add("total-carrito");
         totalElemento.textContent = `Total: $${total}`;
@@ -101,38 +103,32 @@ function renderizarCarrito() {
     }
 }
 
-
-function eliminarEntrada(tipo){
-  carrito = carrito.filter(entrada => entrada.tipo != tipo)
-  guardarCarrito(); 
-  renderizarCarrito()
+function cambiarCantidad(tipo, cambio) {
+    const entrada = carrito.find(e => e.tipo === tipo);
+    if (!entrada) return;
+    entrada.cantidad += cambio;
+    if (entrada.cantidad < 1) entrada.cantidad = 1;
+    guardarCarrito();
+    renderizarCarrito();
 }
 
-function cambiarCantidad(tipo, cambio){
-  const entrada = carrito.find(entrada => entrada.tipo === tipo)
-  if (!entrada) return;
-
-  entrada.cantidad += cambio;
-
-  if(entrada.cantidad < 1){
-    entrada.cantidad = 1
-  }
-  guardarCarrito(); 
-  renderizarCarrito()
+function eliminarEntrada(tipo) {
+    carrito = carrito.filter(e => e.tipo !== tipo);
+    guardarCarrito();
+    renderizarCarrito();
 }
 
-const btnCarrito = document.getElementById("carritoBtn")
-btnCarrito.addEventListener("click", agregarAlCarrito)
+btnConfirmar.addEventListener("click", () => {
+    if (carrito.length === 0) {
+        Swal.fire("Aviso", "El carrito está vacío.", "warning");
+        return;
+    }
+    carrito = [];
+    localStorage.removeItem("carrito");
+    renderizarCarrito();
+    Swal.fire("Compra confirmada", "¡Gracias por tu compra!", "success");
+});
+
+btnCarrito.addEventListener("click", agregarAlCarrito);
 
 renderizarCarrito();
-
-document.getElementById("confirmarBtn").addEventListener("click", () => {
-  if (carrito.length === 0) {
-    document.getElementById("mensaje").textContent = "El carrito esta vacío.";
-    return;
-  }
-  localStorage.removeItem("carrito");
-  carrito = [];
-  renderizarCarrito();
-  document.getElementById("mensaje").textContent = "✅ Compra confirmada. ¡Gracias!";
-});

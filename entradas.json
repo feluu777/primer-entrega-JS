@@ -1,0 +1,7 @@
+[
+  { "tipo": "General", "precio": 3000 },
+  { "tipo": "Campo VIP", "precio": 7000 },
+  { "tipo": "Platea Preferencial", "precio": 6000 },
+  { "tipo": "Platea Alta", "precio": 4000 },
+  { "tipo": "Premium", "precio": 10000 }
+]
